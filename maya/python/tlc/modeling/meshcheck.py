@@ -6,7 +6,7 @@ This module contains mesh checking utilities for modeling department
 """
 This file is part of TLC (https://github.com/jtaibo/TallerCreacionTools).
 Copyright (c) 2022-2023 Universidade da Coruña
-Copyright (c) 2022-2023 Javier Taibo <javier.taibo@udc.es>
+Copyright (c) 2022-2026 Javier Taibo <javier.taibo@udc.es>
 
 This program is free software: you can redistribute it and/or modify it under 
 the terms of the GNU General Public License as published by the Free Software 
@@ -92,6 +92,8 @@ class MeshChecker():
         self.geoConditions["area"] = ConditionChecker("area", "Area", "Surface area (object space)", False)
         self.geoConditions["worldArea"] = ConditionChecker("worldArea", "WS Area", "Surface Area (world space)", False)
 
+        # Orphan elements
+        self.geoConditions["orphans"] = ConditionChecker("orphans", "Orphans", "Number of orphan meshes in selected elements")
         # Face checks
         self.geoConditions["quads"] = ConditionChecker("quads", "Quads", "Number of quads in selected elements")
         self.geoConditions["tris"] = ConditionChecker("tris", "Tris", "Number of triangles in selected elements")
@@ -200,6 +202,15 @@ class MeshChecker():
         data_line += ","+str((self.bbox[2] + self.bbox[5]) / 2.)
         file.write(data_line)
 
+    def detectOrphans(self, selected_nodes):
+        orphans = []
+        for n in selected_nodes:
+            for s in cmds.listRelatives(n, shapes=True, fullPath=True):
+                intermediate = cmds.getAttr(s + ".intermediateObject")
+                if intermediate:
+                    orphans.append(s)
+        return orphans
+
     def analyze(self):
         """Analyze the selected objects
         """
@@ -216,6 +227,10 @@ class MeshChecker():
             # Nothing to analyze. We're done here
             return
         self.geoConditions["meshes"].count = len(selected_shapes)
+
+        orphans = self.detectOrphans(selected_nodes)
+        self.geoConditions["orphans"].count = len(orphans)
+        self.geoConditions["orphans"].elms = orphans
 
         # Select shapes from original selection
         cmds.select(selected_shapes, replace=True)
@@ -399,6 +414,7 @@ class MeshChecker():
             itFaces.next()
 
         # Set error levels
+        self.geoConditions["orphans"].setErrorLevel(ConditionErrorCriteria.ERROR_WHEN_NOT_ZERO)
         self.geoConditions["tris"].setErrorLevel(ConditionErrorCriteria.WARN_WHEN_NOT_ZERO)
         self.geoConditions["ngons"].setErrorLevel(ConditionErrorCriteria.ERROR_WHEN_NOT_ZERO)
         self.geoConditions["quadsToPoints"].setErrorLevel(ConditionErrorCriteria.ERROR_WHEN_NOT_ZERO)
